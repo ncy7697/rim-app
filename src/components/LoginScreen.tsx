@@ -63,8 +63,8 @@ export default function LoginScreen({ onBack, onLoginSuccess, onGoToRegister }: 
   };
 
   return (
-    <div className="bb-screen px-6 justify-center relative">
-      <div className="absolute top-5 left-5">
+    <div className="bb-screen px-6 justify-center relative pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+      <div className="absolute left-5 top-[max(1.25rem,calc(env(safe-area-inset-top,0px)+0.75rem))]">
         <BackButton onClick={onBack} />
       </div>
 
@@ -73,7 +73,7 @@ export default function LoginScreen({ onBack, onLoginSuccess, onGoToRegister }: 
           <BrandMark size={48} />
         </div>
         <h1 className="text-xl font-semibold text-ink">림</h1>
-        <p className="text-[11px] tracking-wide text-muted mt-0.5">RIM</p>
+        <p className="text-[11px] font-semibold tracking-wide text-brand mt-1">코트 밖 운영을 한곳에서</p>
         <p className="text-sm text-muted mt-2">아이디와 비밀번호를 입력해 주세요</p>
       </div>
 
@@ -102,7 +102,7 @@ export default function LoginScreen({ onBack, onLoginSuccess, onGoToRegister }: 
             required
           />
         </div>
-        <button type="submit" disabled={loading} className="bb-btn-primary mt-2">
+        <button type="submit" disabled={loading} className="bb-btn-accent mt-2">
           {loading ? '로그인 중...' : '로그인'}
         </button>
         <div className="flex items-center gap-3 pt-1">
@@ -114,7 +114,7 @@ export default function LoginScreen({ onBack, onLoginSuccess, onGoToRegister }: 
         <KakaoLoginButton label="카카오 계정으로 로그인" />
         <p className="text-center text-xs text-muted pt-2">
           아직 회원이 아니신가요?{' '}
-          <button type="button" onClick={onGoToRegister} className="text-navy font-semibold cursor-pointer">
+          <button type="button" onClick={onGoToRegister} className="text-brand font-semibold cursor-pointer">
             회원가입
           </button>
         </p>

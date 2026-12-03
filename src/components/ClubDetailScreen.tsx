@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { supabase } from '../supabaseClient';
 import { BackButton, EmptyCard, Spinner } from './ui';
 import {
@@ -276,19 +276,19 @@ export default function ClubDetailScreen({
     <div className="flex min-h-full flex-col bg-canvas text-ink">
       <header className="bb-header">
         <BackButton onClick={onBack} />
-        <h1 className="text-base font-semibold text-ink truncate">동호회</h1>
+        <h1 className="text-base font-semibold text-ink truncate">{club.name}</h1>
       </header>
 
       <main className="flex-1 p-5 space-y-4">
         <div className="bb-card overflow-hidden">
-          <div className="bg-navy px-5 py-6 text-white">
+          <div className="bb-hero-grid px-5 py-6 text-white">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold tracking-wide text-white/50 mb-2">
+                <p className="text-[11px] font-semibold tracking-wide text-brand mb-2">
                   {settings?.purpose || club.category || '일반 동호회'}
                 </p>
                 <h2 className="text-xl font-semibold leading-snug">{club.name}</h2>
-                <p className="text-sm text-white/65 mt-1">{club.region}</p>
+                <p className="text-sm text-white/70 mt-1">{club.region}</p>
               </div>
               <div className="w-12 h-12 rounded-xl bg-white/10 overflow-hidden flex items-center justify-center text-2xl">
                 {settings?.emblemDataUrl ? (
@@ -320,44 +320,99 @@ export default function ClubDetailScreen({
         )}
 
         {(membershipStatus === 'leader' || membershipStatus === 'member') && (
-          <div className="space-y-3">
-            <button
-              type="button"
-              className="bb-card w-full p-4 text-left"
-              onClick={() => guardUse(() => onOpenOps?.(clubId, { canEdit: membershipStatus === 'leader' }))}
-            >
-              <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">운영</p>
-              <p className="text-sm font-semibold mt-1">월간·주간 일정 · 체육관 대관</p>
-              <p className="text-[11px] text-muted mt-0.5">정기 운동 달력과 대관처 약도를 한곳에서 봅니다</p>
-            </button>
-            <button
-              type="button"
-              className="bb-card w-full p-4 text-left"
-              onClick={() => guardUse(() => onOpenGames?.(clubId, { canEdit: membershipStatus === 'leader' }))}
-            >
-              <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">경기</p>
-              <p className="text-sm font-semibold mt-1">경기 일정 · 스코어보드 · 영상</p>
-              <p className="text-[11px] text-muted mt-0.5">참여 여부를 선택하고 기록을 확인하세요</p>
-            </button>
-            <button
-              type="button"
-              className="bb-card w-full p-4 text-left"
-              onClick={() => guardUse(() => onOpenMessages?.(clubId))}
-            >
-              <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">편지</p>
-              <p className="text-sm font-semibold mt-1">멤버에게 편지 보내기</p>
-              <p className="text-[11px] text-muted mt-0.5">확인 후 답장 · 30일 뒤 자동 삭제</p>
-            </button>
-            <button
-              type="button"
-              className="bb-card w-full p-4 text-left"
-              onClick={() => guardUse(() => onOpenPolls?.(clubId))}
-            >
-              <p className="text-[11px] font-semibold tracking-wide text-muted uppercase">투표</p>
-              <p className="text-sm font-semibold mt-1">일정·장소·이벤트 투표</p>
-              <p className="text-[11px] text-muted mt-0.5">찬반·단일·다중·순위 · 익명 지원</p>
-            </button>
-          </div>
+          <section className="bb-card p-3">
+            <div className="flex items-center justify-between px-2 pt-1 pb-2">
+              <h3 className="text-[11px] font-semibold tracking-wide text-muted">바로가기</h3>
+              {!clubActive && <span className="bb-chip-brand">이용 기간 만료</span>}
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              {(membershipStatus === 'leader'
+                ? [
+                    {
+                      key: 'members',
+                      label: '멤버',
+                      tone: 'brand' as const,
+                      icon: <IconMembers />,
+                      onClick: () => guardUse(() => onOpenManageScreen(clubId)),
+                    },
+                    {
+                      key: 'ops',
+                      label: '운영',
+                      tone: 'navy' as const,
+                      icon: <IconOps />,
+                      onClick: () => guardUse(() => onOpenOps?.(clubId, { canEdit: true })),
+                    },
+                    {
+                      key: 'games',
+                      label: '경기',
+                      tone: 'brand' as const,
+                      icon: <IconGames />,
+                      onClick: () => guardUse(() => onOpenGames?.(clubId, { canEdit: true })),
+                    },
+                    {
+                      key: 'messages',
+                      label: '쪽지',
+                      tone: 'navy' as const,
+                      icon: <IconNotes />,
+                      onClick: () => guardUse(() => onOpenMessages?.(clubId)),
+                    },
+                    {
+                      key: 'polls',
+                      label: '투표',
+                      tone: 'navy' as const,
+                      icon: <IconPolls />,
+                      onClick: () => guardUse(() => onOpenPolls?.(clubId)),
+                    },
+                    {
+                      key: 'teams',
+                      label: '라인업',
+                      tone: 'navy' as const,
+                      icon: <IconLineup />,
+                      onClick: () => guardUse(() => onOpenTeams?.(clubId, true)),
+                    },
+                  ]
+                : [
+                    {
+                      key: 'ops',
+                      label: '운영',
+                      tone: 'navy' as const,
+                      icon: <IconOps />,
+                      onClick: () => guardUse(() => onOpenOps?.(clubId, { canEdit: false })),
+                    },
+                    {
+                      key: 'games',
+                      label: '경기',
+                      tone: 'brand' as const,
+                      icon: <IconGames />,
+                      onClick: () => guardUse(() => onOpenGames?.(clubId, { canEdit: false })),
+                    },
+                    {
+                      key: 'teams',
+                      label: '라인업',
+                      tone: 'navy' as const,
+                      icon: <IconLineup />,
+                      onClick: () => guardUse(() => onOpenTeams?.(clubId, false)),
+                    },
+                    {
+                      key: 'messages',
+                      label: '쪽지',
+                      tone: 'navy' as const,
+                      icon: <IconNotes />,
+                      onClick: () => guardUse(() => onOpenMessages?.(clubId)),
+                    },
+                    {
+                      key: 'polls',
+                      label: '투표',
+                      tone: 'navy' as const,
+                      icon: <IconPolls />,
+                      onClick: () => guardUse(() => onOpenPolls?.(clubId)),
+                    },
+                  ]
+              ).map((item) => (
+                <FeatureTile key={item.key} label={item.label} tone={item.tone} icon={item.icon} onClick={item.onClick} />
+              ))}
+            </div>
+          </section>
         )}
 
         <section className="bb-card p-5">
@@ -455,46 +510,6 @@ export default function ClubDetailScreen({
           </section>
         )}
 
-        {membershipStatus === 'leader' && (
-          <div className="grid grid-cols-3 gap-2">
-            <button
-              type="button"
-              onClick={() => guardUse(() => onOpenManageScreen(clubId))}
-              className="bb-btn-ghost"
-            >
-              멤버
-            </button>
-            <button
-              type="button"
-              onClick={() => guardUse(() => onOpenOps?.(clubId, { canEdit: true }))}
-              className="bb-btn-ghost"
-            >
-              운영
-            </button>
-            <button
-              type="button"
-              onClick={() => guardUse(() => onOpenGames?.(clubId, { canEdit: true }))}
-              className="bb-btn-primary"
-            >
-              경기
-            </button>
-            <button
-              type="button"
-              onClick={() => guardUse(() => onOpenMessages?.(clubId))}
-              className="bb-btn-ghost"
-            >
-              편지
-            </button>
-            <button
-              type="button"
-              onClick={() => guardUse(() => onOpenPolls?.(clubId))}
-              className="bb-btn-ghost"
-            >
-              투표
-            </button>
-          </div>
-        )}
-
         {isOwner && userId && (
           <CloseClubPanel
             clubId={clubId}
@@ -517,29 +532,6 @@ export default function ClubDetailScreen({
             >
               {actionLoading ? '취소 중...' : '신청 취소'}
             </button>
-          </div>
-        )}
-
-        {membershipStatus === 'member' && (
-          <div className="space-y-2">
-            <button type="button" className="bb-btn-ghost w-full" onClick={() => guardUse(() => onOpenOps?.(clubId, { canEdit: false }))}>
-              운영 · 대관
-            </button>
-            <button type="button" className="bb-btn-ghost w-full" onClick={() => guardUse(() => onOpenGames?.(clubId, { canEdit: false }))}>
-              경기 일정
-            </button>
-            <button type="button" className="bb-btn-ghost w-full" onClick={() => guardUse(() => onOpenTeams?.(clubId, false))}>
-              오늘 라인업
-            </button>
-            <button type="button" className="bb-btn-ghost w-full" onClick={() => guardUse(() => onOpenMessages?.(clubId))}>
-              편지
-            </button>
-            <button type="button" className="bb-btn-ghost w-full" onClick={() => guardUse(() => onOpenPolls?.(clubId))}>
-              투표
-            </button>
-            <div className="w-full py-3.5 bg-emerald-50 text-emerald-800 text-center font-semibold text-sm rounded-xl border border-emerald-100">
-              가입된 회원입니다
-            </div>
           </div>
         )}
 
@@ -589,4 +581,89 @@ export default function ClubDetailScreen({
       )}
     </div>
   );
+}
+
+function FeatureTile({
+  label,
+  icon,
+  tone,
+  onClick,
+}: {
+  label: string
+  icon: ReactNode
+  tone: 'brand' | 'navy'
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-line bg-canvas/70 px-2 py-3.5 text-center hover:border-navy/20 hover:bg-white transition-colors cursor-pointer"
+    >
+      <span
+        className={`inline-flex h-10 w-10 items-center justify-center rounded-xl ${
+          tone === 'brand' ? 'bg-brand/10 text-brand' : 'bg-navy/10 text-navy'
+        }`}
+      >
+        {icon}
+      </span>
+      <span className="text-xs font-semibold text-ink">{label}</span>
+    </button>
+  )
+}
+
+function IconMembers() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="9" cy="8" r="3" />
+      <circle cx="17" cy="9" r="2.5" />
+      <path d="M3.5 19c1-3.2 3.2-5 5.5-5s4.5 1.8 5.5 5M14 14.5c1.8 0 3.4 1 4.5 3.5" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconOps() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <rect x="3.5" y="5" width="17" height="15" rx="2" />
+      <path d="M8 3.5v3M16 3.5v3M3.5 10h17" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconGames() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5c2.2 2.6 3.3 5.4 3.3 8.5S14.2 17.9 12 20.5M12 3.5C9.8 6.1 8.7 8.9 8.7 12s1.1 5.9 3.3 8.5M4 12h16" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconNotes() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M5 5.5A1.5 1.5 0 0 1 6.5 4h8l4.5 4.5V18.5A1.5 1.5 0 0 1 17.5 20h-11A1.5 1.5 0 0 1 5 18.5v-13z" />
+      <path d="M14 4v4.5h4.5M8 12h8M8 15.5h6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconPolls() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <path d="M6 19V10M12 19V5M18 19v-6" strokeLinecap="round" />
+    </svg>
+  )
+}
+
+function IconLineup() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+      <circle cx="7" cy="8" r="2.2" />
+      <circle cx="17" cy="8" r="2.2" />
+      <circle cx="12" cy="15" r="2.2" />
+      <path d="M4.5 19c.7-2 2.1-3.2 4.5-3.2M15 15.8c2.2.2 3.7 1.4 4.5 3.2M10 10.5c.6-.8 1.4-1.2 2-1.2s1.4.4 2 1.2" strokeLinecap="round" />
+    </svg>
+  )
 }

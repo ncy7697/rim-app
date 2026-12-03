@@ -112,10 +112,13 @@ export default function RegisterScreen({ onBack, onSuccess }: RegisterScreenProp
   };
 
   return (
-    <div className="bb-screen px-5 pb-8">
+    <div className="bb-screen px-5 pb-[max(2rem,calc(env(safe-area-inset-bottom,0px)+1.5rem))]">
       <header className="bb-header -mx-5 mb-6">
         <BackButton onClick={onBack} />
-        <h1 className="text-base font-semibold text-ink">회원가입</h1>
+        <div>
+          <h1 className="text-base font-semibold text-ink">회원가입</h1>
+          <p className="text-[11px] text-muted">선수 프로필을 만들고 동호회에 참여하세요</p>
+        </div>
       </header>
 
       <div className="space-y-3 mb-6">
@@ -155,7 +158,7 @@ export default function RegisterScreen({ onBack, onSuccess }: RegisterScreenProp
               {checkingId ? '확인 중' : '중복 확인'}
             </button>
           </div>
-          <p className={`text-[11px] mt-1.5 ${idStatus === 'available' ? 'text-emerald-700' : idStatus === 'taken' ? 'text-rose-700' : 'text-muted'}`}>
+          <p className={`text-[11px] mt-1.5 ${idStatus === 'available' ? 'text-success' : idStatus === 'taken' ? 'text-danger' : 'text-muted'}`}>
             {idMessage || '4~20자, 영문 소문자·숫자·밑줄(_)만 사용할 수 있습니다. 로그인에 쓰이므로 중복될 수 없습니다.'}
           </p>
         </div>
@@ -196,7 +199,7 @@ export default function RegisterScreen({ onBack, onSuccess }: RegisterScreenProp
           <label className="bb-label">비밀번호 확인 *</label>
           <input type="password" name="passwordConfirm" placeholder="비밀번호 재입력" value={formData.passwordConfirm} onChange={handleChange} className="bb-input" required />
         </div>
-        <button type="submit" disabled={loading} className="bb-btn-primary mt-2">
+        <button type="submit" disabled={loading} className="bb-btn-accent mt-2">
           {loading ? '가입 진행 중...' : '가입하기'}
         </button>
       </form>

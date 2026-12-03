@@ -219,13 +219,13 @@ async function insertLetterRow(next: ClubMessage): Promise<void> {
     const second = await supabase.from('club_member_messages').insert(basic)
     if (!second.error) return
     if (isMissingSchema(second.error)) {
-      throw new Error('편지함 테이블이 아직 준비되지 않았습니다. DB 마이그레이션을 적용해 주세요.')
+      throw new Error('쪽지함 테이블이 아직 준비되지 않았습니다. DB 마이그레이션을 적용해 주세요.')
     }
     throw second.error
   }
 
   if (isMissingSchema(first.error)) {
-    throw new Error('편지함 테이블이 아직 준비되지 않았습니다. DB 마이그레이션을 적용해 주세요.')
+    throw new Error('쪽지함 테이블이 아직 준비되지 않았습니다. DB 마이그레이션을 적용해 주세요.')
   }
   throw first.error
 }
@@ -235,37 +235,50 @@ export async function sendClubLetter(input: {
   clubName?: string
   senderId: string
   senderName: string
-  recipientId: string
-  subject: string
+  recipientId?: string
+  recipientIds?: string[]
+  subject?: string
   body: string
   replyToId?: string
-}): Promise<ClubMessage> {
-  const subject = input.subject.trim()
+}): Promise<ClubMessage[]> {
+  const recipientIds = [
+    ...new Set(
+      [...(input.recipientIds || []), input.recipientId || '']
+        .map((id) => String(id || '').trim())
+        .filter(Boolean)
+    ),
+  ]
+  const subject = (input.subject || '').trim()
   const body = input.body.trim()
-  if (!input.recipientId) throw new Error('받는 사람을 선택해 주세요.')
-  if (!subject) throw new Error('제목을 입력해 주세요.')
-  if (!body) throw new Error('편지 내용을 입력해 주세요.')
-  if (body.length > LETTER_MAX_LENGTH) throw new Error(`편지는 ${LETTER_MAX_LENGTH}자까지 보낼 수 있습니다.`)
+  if (!recipientIds.length) throw new Error('받는 사람을 선택해 주세요.')
+  if (!body) throw new Error('쪽지 내용을 입력해 주세요.')
+  if (body.length > LETTER_MAX_LENGTH) throw new Error(`쪽지는 ${LETTER_MAX_LENGTH}자까지 보낼 수 있습니다.`)
   await purgeExpiredClubMessages(input.clubId)
-  const next: ClubMessage = {
-    id: newId(),
-    clubId: String(input.clubId),
-    senderId: String(input.senderId),
-    recipientId: String(input.recipientId),
-    subject,
-    body,
-    createdAt: new Date().toISOString(),
-    replyToId: input.replyToId,
+  const createdAt = new Date().toISOString()
+  const saved: ClubMessage[] = []
+  for (const recipientId of recipientIds) {
+    const next: ClubMessage = {
+      id: newId(),
+      clubId: String(input.clubId),
+      senderId: String(input.senderId),
+      recipientId,
+      subject,
+      body,
+      createdAt,
+      replyToId: input.replyToId,
+    }
+    await insertLetterRow(next)
+    saved.push(next)
   }
-  await insertLetterRow(next)
+  const preview = body.replace(/\s+/g, ' ').slice(0, 40)
   await notifyUsers({
     clubId: input.clubId,
-    userIds: [input.recipientId],
-    title: `[림] ${input.clubName || '동아리'} 새 편지`,
-    body: `${input.senderName}: ${subject}`,
+    userIds: recipientIds,
+    title: `[림] ${input.clubName || '동아리'} 새 쪽지`,
+    body: `${input.senderName}: ${preview}`,
     kind: 'club_message',
   })
-  return next
+  return saved
 }
 
 /** @deprecated use sendClubLetter */
@@ -277,7 +290,8 @@ export async function sendClubMessage(input: {
   recipientId: string
   body: string
 }) {
-  return sendClubLetter({ ...input, subject: '편지' })
+  const [saved] = await sendClubLetter({ ...input, subject: '' })
+  return saved
 }
 
 export function messageRoleLabel(role?: string | null) {
@@ -285,7 +299,9 @@ export function messageRoleLabel(role?: string | null) {
 }
 
 export function letterPreview(letter: ClubMessage) {
-  return letter.subject || letter.body.replace(/\s+/g, ' ').slice(0, 40)
+  const bodyPreview = letter.body.replace(/\s+/g, ' ').trim()
+  if (bodyPreview) return bodyPreview.slice(0, 40)
+  return letter.subject || '내용 없음'
 }
 
 export function formatMessageTime(value: string) {

@@ -367,9 +367,9 @@ export default function ClubOpsScreen({
                     >
                       <span className="font-semibold">{day.getDate()}</span>
                       <span className="flex justify-center gap-0.5 mt-1 min-h-1.5">
-                        {marks.some((item) => item.kind === 'practice') && <span className={`w-1 h-1 rounded-full ${selected ? 'bg-amber-200' : 'bg-amber-500'}`} />}
-                        {marks.some((item) => item.kind === 'game') && <span className={`w-1 h-1 rounded-full ${selected ? 'bg-sky-200' : 'bg-sky-500'}`} />}
-                        {marks.some((item) => item.kind === 'booking') && <span className={`w-1 h-1 rounded-full ${selected ? 'bg-emerald-200' : 'bg-emerald-500'}`} />}
+                        {marks.some((item) => item.kind === 'practice') && <span className={`w-1 h-1 rounded-full ${selected ? 'bg-brand/40' : 'bg-brand'}`} />}
+                        {marks.some((item) => item.kind === 'game') && <span className={`w-1 h-1 rounded-full ${selected ? 'bg-white/70' : 'bg-navy'}`} />}
+                        {marks.some((item) => item.kind === 'booking') && <span className={`w-1 h-1 rounded-full ${selected ? 'bg-success/40' : 'bg-success'}`} />}
                       </span>
                     </button>
                   )

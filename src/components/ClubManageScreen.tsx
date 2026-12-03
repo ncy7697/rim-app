@@ -34,6 +34,42 @@ interface ClubManageScreenProps {
 
 type Tab = 'pending' | 'members' | 'guests' | 'attendance'
 
+const HANGUL_CHOSUNG = [
+  'ㄱ', 'ㄲ', 'ㄴ', 'ㄷ', 'ㄸ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅃ',
+  'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅉ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+] as const
+
+function normalizeMemberSearch(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, '')
+}
+
+function toChosungKey(value: string): string {
+  let result = ''
+  for (const char of value) {
+    const code = char.charCodeAt(0) - 0xac00
+    if (code >= 0 && code <= 11171) {
+      result += HANGUL_CHOSUNG[Math.floor(code / 588)]
+      continue
+    }
+    if ((HANGUL_CHOSUNG as readonly string[]).includes(char)) {
+      result += char
+      continue
+    }
+    if (/[a-z0-9]/i.test(char)) result += char.toLowerCase()
+  }
+  return result
+}
+
+function memberNameMatches(name: string, query: string): boolean {
+  const normalizedName = normalizeMemberSearch(name)
+  const normalizedQuery = normalizeMemberSearch(query)
+  if (!normalizedQuery) return true
+  if (normalizedName.includes(normalizedQuery)) return true
+  const nameChosung = toChosungKey(normalizedName)
+  const queryChosung = toChosungKey(normalizedQuery)
+  return Boolean(queryChosung) && nameChosung.includes(queryChosung)
+}
+
 type ClubUser = {
   membershipId: string
   userId: string
@@ -111,13 +147,17 @@ export default function ClubManageScreen({ clubId, userId, onBack }: ClubManageS
   const [memberQuery, setMemberQuery] = useState('')
 
   const applicants = people.filter((item) => item.status === 'pending')
-  const members = people.filter(
-    (item) => item.status === 'approved' || item.status == null || isStaffRole(item.role)
+  const members = useMemo(
+    () =>
+      people.filter(
+        (item) => item.status === 'approved' || item.status == null || isStaffRole(item.role)
+      ),
+    [people]
   )
   const visibleMembers = useMemo(() => {
-    const query = memberQuery.trim().toLowerCase().replace(/\s+/g, '')
+    const query = memberQuery.trim()
     if (!query) return members
-    return members.filter((item) => item.name.toLowerCase().replace(/\s+/g, '').includes(query))
+    return members.filter((item) => memberNameMatches(item.name, query))
   }, [members, memberQuery])
   const myRole = people.find((item) => item.userId === userId)?.role
   const canAssignCoach = isOwnerRole(myRole)
@@ -429,7 +469,7 @@ export default function ClubManageScreen({ clubId, userId, onBack }: ClubManageS
       </header>
 
       {errorMessage && (
-        <p className="mx-5 mt-3 text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">{errorMessage}</p>
+        <p className="mx-5 mt-3 bb-banner-error">{errorMessage}</p>
       )}
 
       {!selected && (
@@ -513,11 +553,20 @@ export default function ClubManageScreen({ clubId, userId, onBack }: ClubManageS
           ) : (
             <>
               <input
+                type="search"
                 className="bb-input"
                 value={memberQuery}
                 onChange={(e) => setMemberQuery(e.target.value)}
+                onInput={(e) => setMemberQuery((e.target as HTMLInputElement).value)}
+                onCompositionUpdate={(e) => setMemberQuery((e.target as HTMLInputElement).value)}
+                onCompositionEnd={(e) => setMemberQuery((e.target as HTMLInputElement).value)}
                 placeholder="멤버 이름 검색"
                 autoComplete="off"
+                enterKeyHint="search"
+                aria-label="멤버 이름 검색"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') e.preventDefault()
+                }}
               />
               {canAssignCoach && (
                 <p className="text-[11px] text-muted">
@@ -548,7 +597,15 @@ export default function ClubManageScreen({ clubId, userId, onBack }: ClubManageS
                           {record.position} · 출석 {attendanceRate(record, roster.sessions.length)} · 회비 {dues}
                         </p>
                       </div>
-                      <span className={`bb-chip ${record.injury.status === 'resting' ? 'bg-amber-50 text-brand' : item.role === 'admin' ? 'bg-navy/10 text-navy' : 'bg-canvas text-muted'}`}>
+                      <span
+                        className={
+                          record.injury.status === 'resting'
+                            ? 'bb-chip-brand'
+                            : item.role === 'admin'
+                              ? 'bb-chip-navy'
+                              : 'bb-chip-muted'
+                        }
+                      >
                         {record.injury.status === 'resting' ? '휴식 중' : clubRoleLabel(item.role)}
                       </span>
                     </div>
@@ -661,7 +718,15 @@ export default function ClubManageScreen({ clubId, userId, onBack }: ClubManageS
                       <p className="text-sm font-semibold text-ink">{guest.name}</p>
                       {guest.note && <p className="text-[11px] text-muted">{guest.note}</p>}
                     </div>
-                    <span className={`bb-chip ${guest.list === 'black' ? 'bg-rose-50 text-rose-700' : guest.list === 'white' ? 'bg-emerald-50 text-emerald-800' : 'bg-canvas text-muted'}`}>
+                    <span
+                      className={
+                        guest.list === 'black'
+                          ? 'bb-chip-danger'
+                          : guest.list === 'white'
+                            ? 'bb-chip-success'
+                            : 'bb-chip-muted'
+                      }
+                    >
                       {guestListLabel(guest.list)}
                     </span>
                   </div>
@@ -845,7 +910,7 @@ function MemberEditor({
                 <button
                   key={status}
                   type="button"
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border ${ (draft.dues[key] || 'unpaid') === status ? (status === 'paid' ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-navy text-white border-navy') : 'bg-white border-line'}`}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border ${ (draft.dues[key] || 'unpaid') === status ? (status === 'paid' ? 'bg-success text-white border-success' : 'bg-navy text-white border-navy') : 'bg-white border-line'}`}
                   onClick={() => setDraft({ ...draft, dues: { ...draft.dues, [key]: status } })}
                 >
                   {status === 'paid' ? '완납' : '미납'}

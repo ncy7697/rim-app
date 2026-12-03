@@ -428,6 +428,74 @@ export function swapStarterWithBench(players: LineupPlayer[], starterKey: string
   })
 }
 
+/** 선수를 다른 팀 맨 뒤로 옮기고 양쪽 선발/벤치를 다시 맞춘다. */
+export function movePlayerToTeam(
+  players: LineupPlayer[],
+  key: string,
+  toTeamIndex: number,
+  format: CourtFormat
+): LineupPlayer[] {
+  const target = players.find((item) => item.key === key)
+  if (!target || target.teamIndex === toTeamIndex) return players
+  const fromTeam = target.teamIndex
+  const fromOrdered = lineupRotationOrder(
+    players.filter((item) => item.teamIndex === fromTeam),
+    format
+  ).filter((item) => item.key !== key)
+  const toOrdered = [
+    ...lineupRotationOrder(
+      players.filter((item) => item.teamIndex === toTeamIndex),
+      format
+    ),
+    target,
+  ]
+  return applyTeamRosterOrder(
+    applyTeamRosterOrder(players, fromTeam, fromOrdered, format),
+    toTeamIndex,
+    toOrdered,
+    format
+  )
+}
+
+/** 서로 다른 팀의 두 선수를 맞바꾼 뒤 양쪽 선발/벤치를 다시 맞춘다. */
+export function swapPlayersAcrossTeams(
+  players: LineupPlayer[],
+  keyA: string,
+  keyB: string,
+  format: CourtFormat
+): LineupPlayer[] {
+  if (keyA === keyB) return players
+  const playerA = players.find((item) => item.key === keyA)
+  const playerB = players.find((item) => item.key === keyB)
+  if (!playerA || !playerB || playerA.teamIndex === playerB.teamIndex) return players
+
+  const teamA = playerA.teamIndex
+  const teamB = playerB.teamIndex
+  const orderedA = lineupRotationOrder(
+    players.filter((item) => item.teamIndex === teamA),
+    format
+  )
+  const orderedB = lineupRotationOrder(
+    players.filter((item) => item.teamIndex === teamB),
+    format
+  )
+  const indexA = orderedA.findIndex((item) => item.key === keyA)
+  const indexB = orderedB.findIndex((item) => item.key === keyB)
+  if (indexA < 0 || indexB < 0) return players
+
+  const nextA = [...orderedA]
+  const nextB = [...orderedB]
+  nextA[indexA] = playerB
+  nextB[indexB] = playerA
+
+  return applyTeamRosterOrder(
+    applyTeamRosterOrder(players, teamA, nextA, format),
+    teamB,
+    nextB,
+    format
+  )
+}
+
 export function groupLabel(group: PositionGroup): string {
   if (group === 'G') return '가드'
   if (group === 'C') return '센터'

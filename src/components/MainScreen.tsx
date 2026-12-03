@@ -433,10 +433,11 @@ export default function MainScreen() {
   };
 
   const tabBar = (
-    <nav className="bb-tabbar z-30 flex shrink-0 items-center justify-around border-t border-line bg-white/95 px-6 py-2 backdrop-blur-md">
+    <nav className="bb-tabbar z-30 flex shrink-0 items-center justify-around px-6 py-2.5">
       <button
         type="button"
         onClick={() => goTab('home')}
+        aria-current={viewState === 'main' && activeTab === 'home' ? 'page' : undefined}
         className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
           viewState === 'main' && activeTab === 'home' ? 'text-navy' : 'text-muted'
         }`}
@@ -447,6 +448,7 @@ export default function MainScreen() {
       <button
         type="button"
         onClick={() => goTab('myClub')}
+        aria-current={viewState === 'main' && activeTab === 'myClub' ? 'page' : undefined}
         className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
           viewState === 'main' && activeTab === 'myClub' ? 'text-navy' : 'text-muted'
         }`}
@@ -457,6 +459,7 @@ export default function MainScreen() {
       <button
         type="button"
         onClick={() => goTab('profile')}
+        aria-current={viewState === 'main' && activeTab === 'profile' ? 'page' : undefined}
         className={`flex flex-col items-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
           viewState === 'main' && activeTab === 'profile' ? 'text-navy' : 'text-muted'
         }`}
@@ -480,7 +483,7 @@ export default function MainScreen() {
   const withNav = (node: ReactNode) => (
     <div className="relative flex h-full min-h-0 flex-1 flex-col bg-canvas">
       {currentUser && viewState !== 'main' && viewState !== 'login' && viewState !== 'register' && (
-        <div className="bb-nav-bell absolute right-5 top-3.5 z-50">{bell}</div>
+        <div className="bb-nav-bell absolute right-5 z-50">{bell}</div>
       )}
       <div className="bb-nav-scroll min-h-0 flex-1 overflow-y-auto">{node}</div>
       {tabBar}
@@ -651,7 +654,7 @@ export default function MainScreen() {
 
   return withNav(
     <div className="bb-screen">
-      <header className="sticky top-0 z-20 flex items-center justify-between px-5 py-3.5 bg-white/90 backdrop-blur-md border-b border-line">
+      <header className="sticky top-0 z-20 flex items-center justify-between px-5 pb-3.5 bg-white/92 backdrop-blur-md border-b border-line pt-[max(0.875rem,env(safe-area-inset-top,0px))]">
         <div className="flex items-center gap-2.5">
           <BrandMark size={32} />
           <h1 className="text-[15px] font-semibold tracking-tight text-ink">림</h1>
@@ -690,7 +693,7 @@ export default function MainScreen() {
             <button
               type="button"
               onClick={() => setViewState('register')}
-              className="px-3 py-1.5 bg-navy text-white text-xs font-semibold rounded-lg hover:bg-navy-2 cursor-pointer"
+              className="px-3 py-1.5 bg-brand text-white text-xs font-semibold rounded-lg hover:bg-brand-dark cursor-pointer"
             >
               회원가입
             </button>
@@ -701,9 +704,9 @@ export default function MainScreen() {
       <div className="flex-1">
         {activeTab === 'home' && (
           <main className="p-5 space-y-6">
-            <div className="bb-hero-grid rounded-2xl bg-navy p-6 text-white">
-              <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-white/45 mb-2">
-                Discover clubs
+            <div className="bb-hero-grid rounded-2xl p-6 text-white">
+              <p className="text-[11px] font-semibold tracking-wide text-brand mb-2">
+                동호회 찾기
               </p>
               <h2 className="text-lg font-semibold leading-snug">
                 활동 중인 농구 동호회를
@@ -746,7 +749,11 @@ export default function MainScreen() {
               <button
                 type="button"
                 onClick={openCreateClub}
-                className="px-3 py-2 text-xs font-semibold text-navy border border-line rounded-lg hover:bg-white cursor-pointer"
+                className={`px-3 py-2 text-xs font-semibold rounded-lg cursor-pointer ${
+                  ownedClub
+                    ? 'text-muted border border-line bg-white'
+                    : 'text-white bg-brand hover:bg-brand-dark border border-transparent'
+                }`}
               >
                 {ownedClub ? '개설 완료' : '개설하기'}
               </button>
@@ -846,7 +853,7 @@ export default function MainScreen() {
                   <section className="space-y-3">
                     <div className="flex justify-between items-center">
                       <h3 className="text-sm font-semibold text-ink">승인 대기 · {pendingApplications.length}</h3>
-                      <span className="bb-chip bg-amber-50 text-brand">심사 중</span>
+                      <span className="bb-chip-brand">심사 중</span>
                     </div>
                     <div className="space-y-2">
                       {pendingApplications.map((app) => (

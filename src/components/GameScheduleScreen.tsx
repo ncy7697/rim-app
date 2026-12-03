@@ -658,7 +658,7 @@ export default function GameScheduleScreen({
               </div>
             )}
             {canEdit && tab !== 'exchange' && (
-              <button type="button" className="bb-btn-primary" onClick={openCreate}>
+              <button type="button" className="bb-btn-accent" onClick={openCreate}>
                 경기 일정 등록
               </button>
             )}
@@ -1044,7 +1044,7 @@ export default function GameScheduleScreen({
               {canEdit && !isPastGame(selected) && (
                 <button
                   type="button"
-                  className="bb-btn-primary"
+                  className="bb-btn-accent"
                   onClick={() => {
                     void saveClubGame({ ...selected, isLive: true }, null).then((next) =>
                       setGames((prev) => prev.map((item) => (item.id === next.id ? next : item)))

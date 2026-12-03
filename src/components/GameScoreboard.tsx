@@ -395,7 +395,7 @@ function TwoTeamBoard({
         <div className={`flex items-center justify-between ${fill ? 'mb-2' : 'mb-4'}`}>
           <span
             className={`text-[11px] font-bold tracking-[0.14em] uppercase ${
-              game.isLive ? 'text-amber-300' : 'text-slate-300'
+              game.isLive ? 'text-brand' : 'text-slate-300'
             }`}
           >
             {game.isLive ? '● LIVE' : '스코어보드'}
@@ -572,7 +572,7 @@ function ThreeTeamBoard({
         <div className="flex items-center justify-between">
           <span
             className={`text-[11px] font-bold tracking-[0.14em] uppercase ${
-              game.isLive ? 'text-amber-300' : 'text-slate-300'
+              game.isLive ? 'text-brand' : 'text-slate-300'
             }`}
           >
             {game.isLive ? '● LIVE' : '3팀 롤테이션'}
@@ -660,10 +660,10 @@ function ThreeTeamBoard({
 
       {fill ? null : (
       <>
-      <section className="rounded-2xl border-2 border-amber-300 bg-amber-50 px-5 py-4 space-y-2">
-        <p className="text-[11px] font-bold tracking-[0.16em] uppercase text-amber-800">휴식</p>
+      <section className="rounded-2xl border-2 border-brand/30 bg-warn-soft px-5 py-4 space-y-2">
+        <p className="text-[11px] font-bold tracking-wide text-brand">휴식</p>
         <p className="text-2xl font-black text-ink">{restTeam.label}</p>
-        <p className="text-sm text-amber-900/80">이번 라운드는 경기에 나가지 않습니다.</p>
+        <p className="text-sm text-warn">이번 라운드는 경기에 나가지 않습니다.</p>
         <p className="text-xs font-medium text-ink/80 leading-relaxed">
           {restTeam.ordered.length
             ? restTeam.ordered.map((player) => `${player.order}번 ${player.name}`).join(' · ')
@@ -711,7 +711,7 @@ function ThreeTeamBoard({
               <p className="text-sm font-bold mt-0.5">
                 경기 {rotation[slot.home].label} vs {rotation[slot.away].label}
               </p>
-              <p className={`text-xs mt-0.5 ${active ? 'text-amber-200' : 'text-amber-800'}`}>
+              <p className={`text-xs mt-0.5 ${active ? 'text-brand/80' : 'text-brand'}`}>
                 휴식 {rotation[slot.rest].label} · {quarterCount}쿼터
               </p>
             </button>
@@ -778,7 +778,7 @@ function FinishedScoreSheet({ game, rotation }: { game: ClubGame; rotation: Rota
                     {homeTeam.label} vs {awayTeam.label}
                   </p>
                 </div>
-                <p className="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-full px-2.5 py-1">
+                <p className="bb-chip-brand">
                   휴식 {restTeam.label}
                 </p>
               </div>

@@ -1,17 +1,21 @@
 import { supabase } from './supabaseClient'
 
+export type BillingMode = 'paid' | 'free'
+
 export type BillingSettings = {
   bankName: string
   accountNumber: string
   accountHolder: string
   monthlyFee: number
   notice: string
+  billingMode: BillingMode
 }
 
 export type ClubAccess = {
   accessUntil: string | null
   active: boolean
   unknown: boolean
+  free?: boolean
 }
 
 export type ClubPayment = {
@@ -42,13 +46,27 @@ export function formatAccessDate(iso?: string | null) {
 }
 
 export function accessLabel(access: ClubAccess) {
+  if (access.free) return '무료 이용 중'
   if (access.unknown) return '이용 기간 정보를 불러오는 중'
   if (!access.accessUntil) return '이용 기간 미설정'
   if (access.active) return `${formatAccessDate(access.accessUntil)}까지 이용`
   return `${formatAccessDate(access.accessUntil)}에 만료됨`
 }
 
+function normalizeBillingMode(value: unknown): BillingMode {
+  return String(value || '').toLowerCase() === 'free' ? 'free' : 'paid'
+}
+
 export async function getClubAccess(clubId: string): Promise<ClubAccess> {
+  try {
+    const settings = await getBillingSettings()
+    if (settings.billingMode === 'free') {
+      return { accessUntil: null, active: true, unknown: false, free: true }
+    }
+  } catch {
+    // fall through to RPC / table lookup
+  }
+
   const { data, error } = await supabase.rpc('get_club_access', { p_club_id: clubId })
   if (error) {
     const retry = await supabase.from('clubs').select('access_until').eq('id', clubId).maybeSingle()
@@ -72,23 +90,43 @@ export async function getClubAccess(clubId: string): Promise<ClubAccess> {
 }
 
 export async function getBillingSettings(): Promise<BillingSettings> {
+  const defaults: BillingSettings = {
+    bankName: '',
+    accountNumber: '',
+    accountHolder: '',
+    monthlyFee: 5000,
+    notice: '개설 후 1개월은 무료입니다. 이후 매월 5,000원을 계좌이체한 뒤 운영자 확인이 필요합니다.',
+    billingMode: 'paid',
+  }
+
   const { data, error } = await supabase.rpc('get_billing_settings')
-  if (error) {
+  if (!error) {
+    const row = Array.isArray(data) ? data[0] : data
     return {
-      bankName: '',
-      accountNumber: '',
-      accountHolder: '',
-      monthlyFee: 5000,
-      notice: '개설 후 1개월은 무료입니다. 이후 매월 5,000원을 계좌이체한 뒤 운영자 확인이 필요합니다.',
+      bankName: row?.bank_name || '',
+      accountNumber: row?.account_number || '',
+      accountHolder: row?.account_holder || '',
+      monthlyFee: Number(row?.monthly_fee || 5000),
+      notice: row?.notice || '',
+      billingMode: normalizeBillingMode(row?.billing_mode),
     }
   }
-  const row = Array.isArray(data) ? data[0] : data
+
+  // RPC가 구버전이거나 실패하면 테이블에서 직접 읽기
+  const table = await supabase
+    .from('app_billing_settings')
+    .select('bank_name, account_number, account_holder, monthly_fee, notice, billing_mode')
+    .eq('id', 1)
+    .maybeSingle()
+  if (table.error || !table.data) return defaults
+  const row = table.data as Record<string, unknown>
   return {
-    bankName: row?.bank_name || '',
-    accountNumber: row?.account_number || '',
-    accountHolder: row?.account_holder || '',
-    monthlyFee: Number(row?.monthly_fee || 5000),
-    notice: row?.notice || '',
+    bankName: String(row.bank_name || ''),
+    accountNumber: String(row.account_number || ''),
+    accountHolder: String(row.account_holder || ''),
+    monthlyFee: Number(row.monthly_fee || 5000),
+    notice: String(row.notice || ''),
+    billingMode: normalizeBillingMode(row.billing_mode),
   }
 }
 
@@ -170,15 +208,43 @@ export async function adminUpdateBillingSettings(
   actorId: string,
   settings: BillingSettings,
 ) {
-  const { error } = await supabase.rpc('admin_update_billing_settings', {
+  const payload = {
     p_actor_id: actorId,
     p_bank_name: settings.bankName,
     p_account_number: settings.accountNumber,
     p_account_holder: settings.accountHolder,
     p_monthly_fee: settings.monthlyFee,
     p_notice: settings.notice,
-  })
-  if (error) throw error
+    p_billing_mode: settings.billingMode,
+  }
+  const { error } = await supabase.rpc('admin_update_billing_settings', payload)
+  if (!error) return
+
+  // 마이그레이션 전 RPC: billing_mode 없이 계좌만 저장 후, 가능하면 컬럼 직접 갱신
+  if (/p_billing_mode|Could not find the function|PGRST202/i.test(error.message || '')) {
+    const { error: fallbackError } = await supabase.rpc('admin_update_billing_settings', {
+      p_actor_id: actorId,
+      p_bank_name: settings.bankName,
+      p_account_number: settings.accountNumber,
+      p_account_holder: settings.accountHolder,
+      p_monthly_fee: settings.monthlyFee,
+      p_notice: settings.notice,
+    })
+    if (fallbackError) throw fallbackError
+
+    const modeUpdate = await supabase
+      .from('app_billing_settings')
+      .update({ billing_mode: settings.billingMode })
+      .eq('id', 1)
+    if (modeUpdate.error) {
+      if (settings.billingMode === 'free') {
+        throw new Error('유료/무료 모드 저장을 위해 DB 마이그레이션(20261123_billing_mode)을 적용해 주세요.')
+      }
+      // paid 기본값이면 계좌 설정만이라도 저장된 상태로 통과
+    }
+    return
+  }
+  throw error
 }
 
 export function paymentStatusLabel(status: string) {

@@ -222,8 +222,8 @@ export default function ProfileScreen({
   return (
     <div className="p-5 space-y-4">
       <section className="bb-card overflow-hidden">
-        <div className="bg-navy px-5 py-6 text-white">
-          <p className="text-[11px] font-semibold tracking-[0.16em] uppercase text-white/45 mb-2">Player</p>
+        <div className="bb-hero-grid px-5 py-6 text-white">
+          <p className="text-[11px] font-semibold tracking-wide text-brand mb-2">선수 프로필</p>
           <h2 className="text-xl font-semibold">{profile.name}</h2>
           <p className="text-sm text-white/70 mt-1">{profile.login_id ? `@${profile.login_id}` : posLabel}</p>
           {profile.login_id && <p className="text-sm text-white/55 mt-0.5">{posLabel}</p>}

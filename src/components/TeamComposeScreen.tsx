@@ -28,6 +28,8 @@ import {
   teamDraftQuota,
   starterCount,
   teamRating,
+  movePlayerToTeam,
+  swapPlayersAcrossTeams,
   type CourtFormat,
   type DraftMode,
   type LineupBoard,
@@ -89,6 +91,7 @@ export default function TeamComposeScreen({
   const [captainKeys, setCaptainKeys] = useState<string[]>([])
   const [board, setBoard] = useState<LineupBoard | null>(null)
   const [activeTeam, setActiveTeam] = useState(0)
+  const [pendingSwapKey, setPendingSwapKey] = useState<string | null>(null)
 
   const today = new Date().toISOString().slice(0, 10)
   const targetDate = sessionDate || today
@@ -318,6 +321,7 @@ export default function TeamComposeScreen({
             : generateBalancedTeams(selectedPool, teamCount, format)
         const next = buildBoard(players, true, 0, session.id)
         setBoard(next)
+        setPendingSwapKey(null)
         setActiveTeam(0)
         await persistBoard(next)
         setMessage('팀이 분배되었습니다.')
@@ -344,6 +348,7 @@ export default function TeamComposeScreen({
         const players = startDraftBoard(captainsOrError, teamCount, format)
         const next = buildBoard(players, false, 0, session.id)
         setBoard(next)
+        setPendingSwapKey(null)
         setActiveTeam(0)
         await persistBoard(next)
         setMessage(
@@ -381,6 +386,52 @@ export default function TeamComposeScreen({
     await persistBoard(next)
   }
 
+  const canTradeTeams = Boolean(board && canEdit && board.draftComplete && board.teamCount > 1)
+
+  const transferPlayer = async (key: string, toTeamIndex: number) => {
+    if (!board || !canTradeTeams || busyLabel) return
+    const player = board.players.find((item) => item.key === key)
+    if (!player || player.teamIndex === toTeamIndex) return
+    const players = movePlayerToTeam(board.players, key, toTeamIndex, board.format)
+    const next = { ...board, players }
+    setBoard(next)
+    setPendingSwapKey(null)
+    setActiveTeam(toTeamIndex)
+    setMessage(`${player.name} → ${composeTeamLabel(toTeamIndex)}으로 이동했습니다.`)
+    await persistBoard(next)
+  }
+
+  const handleRosterTap = async (key: string) => {
+    if (!board || !canTradeTeams || busyLabel) return
+    if (!pendingSwapKey) {
+      setPendingSwapKey(key)
+      setMessage('다른 팀 선수를 누르면 서로 교체됩니다. 아래 팀 버튼으로 한쪽만 이동할 수도 있습니다.')
+      return
+    }
+    if (pendingSwapKey === key) {
+      setPendingSwapKey(null)
+      setMessage('')
+      return
+    }
+    const first = board.players.find((item) => item.key === pendingSwapKey)
+    const second = board.players.find((item) => item.key === key)
+    if (!first || !second) {
+      setPendingSwapKey(null)
+      return
+    }
+    if (first.teamIndex === second.teamIndex) {
+      setPendingSwapKey(key)
+      setMessage(`${second.name}을(를) 선택했습니다. 다른 팀으로 가서 맞바꿀 선수를 고르세요.`)
+      return
+    }
+    const players = swapPlayersAcrossTeams(board.players, pendingSwapKey, key, board.format)
+    const next = { ...board, players }
+    setBoard(next)
+    setPendingSwapKey(null)
+    setMessage(`${first.name} ↔ ${second.name} 팀을 교체했습니다.`)
+    await persistBoard(next)
+  }
+
   const reshuffleCourt = async () => {
     if (!board || !canEdit || busyLabel) return
     await runBusy('라인업을 다시 배치하는 중...', async () => {
@@ -395,6 +446,7 @@ export default function TeamComposeScreen({
     ).flat()
     const next = { ...board, players }
     setBoard(next)
+    setPendingSwapKey(null)
     await persistBoard(next)
     })
   }
@@ -645,12 +697,55 @@ export default function TeamComposeScreen({
                   </button>
                 )}
               </div>
+              {canTradeTeams && (
+                <div className="rounded-xl border border-line bg-canvas/70 px-3 py-2 space-y-1.5">
+                  <p className="text-[11px] font-semibold text-ink">팀 간 멤버 교체</p>
+                  <p className="text-[11px] text-muted leading-relaxed">
+                    선수를 누른 뒤 다른 팀 선수를 누르면 서로 바꿉니다. 선택한 선수는 아래 팀 버튼으로 한쪽만 이동할 수 있습니다.
+                  </p>
+                  {pendingSwapKey && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      <span className="text-[11px] text-muted">
+                        선택: {board.players.find((item) => item.key === pendingSwapKey)?.name || '선수'}
+                      </span>
+                      {Array.from({ length: board.teamCount }, (_, index) => {
+                        const from = board.players.find((item) => item.key === pendingSwapKey)?.teamIndex
+                        if (from === index) return null
+                        return (
+                          <button
+                            key={index}
+                            type="button"
+                            className="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-line bg-white hover:border-navy/30"
+                            disabled={busy}
+                            onClick={() => void transferPlayer(pendingSwapKey, index)}
+                          >
+                            {composeTeamLabel(index)}으로 이동
+                          </button>
+                        )
+                      })}
+                      <button
+                        type="button"
+                        className="px-2.5 py-1 rounded-lg text-[11px] font-semibold text-muted"
+                        onClick={() => {
+                          setPendingSwapKey(null)
+                          setMessage('')
+                        }}
+                      >
+                        선택 취소
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
               <BasketballCourt format={board.format} players={currentTeamPlayers} accent={TEAM_TONES[activeTeam]} />
               <RosterDragList
                 players={currentTeamPlayers}
                 format={board.format}
                 canEdit={canEdit && !busy}
+                canTrade={canTradeTeams && !busy}
+                selectedKey={pendingSwapKey}
                 onReorder={(from, to) => void changeOrder(from, to)}
+                onSelectPlayer={(key) => void handleRosterTap(key)}
               />
             </section>
           </>
@@ -664,12 +759,18 @@ function RosterDragList({
   players,
   format,
   canEdit,
+  canTrade,
+  selectedKey,
   onReorder,
+  onSelectPlayer,
 }: {
   players: LineupPlayer[]
   format: CourtFormat
   canEdit: boolean
+  canTrade?: boolean
+  selectedKey?: string | null
   onReorder: (fromIndex: number, toIndex: number) => void
+  onSelectPlayer?: (key: string) => void
 }) {
   const ordered = useMemo(() => lineupRotationOrder(players, format), [players, format])
   const [drag, setDrag] = useState<{
@@ -736,17 +837,23 @@ function RosterDragList({
       {canEdit && (
         <p className="text-[11px] text-muted">
           왼쪽 손잡이를 드래그해 원하는 위치에 놓습니다. 앞쪽 {starterCount(format)}명이 선발입니다.
+          {canTrade ? ' 이름을 누르면 팀 간 교체 대상으로 선택합니다.' : ''}
         </p>
       )}
       {ordered.map((player, index) => {
         const isDragging = drag?.from === index
+        const isSelected = selectedKey === player.key
         const shift = isDragging ? drag.y - drag.originY : shiftFor(index)
         return (
           <div
             key={player.key}
             data-roster-row
             className={`flex items-center gap-2 rounded-xl border px-3 py-2 ${
-              isDragging ? 'border-navy bg-white shadow-lg' : 'border-line bg-white'
+              isDragging
+                ? 'border-navy bg-white shadow-lg'
+                : isSelected
+                  ? 'border-brand bg-warn-soft'
+                  : 'border-line bg-white'
             }`}
             style={{
               transform: shift ? `translateY(${shift}px)` : undefined,
@@ -771,16 +878,28 @@ function RosterDragList({
                 <span className="block h-0.5 w-3.5 rounded-full bg-current" />
               </button>
             )}
-            <div className="min-w-0 flex-1">
+            <button
+              type="button"
+              className={`min-w-0 flex-1 text-left ${canTrade ? 'cursor-pointer' : 'cursor-default'}`}
+              disabled={!canTrade}
+              aria-pressed={isSelected}
+              onClick={() => onSelectPlayer?.(player.key)}
+            >
               <p className="text-sm font-semibold truncate">
                 {(isDragging && drag ? drag.over : index) + 1}번 {player.name}
                 {player.isCaptain ? ' · 캡틴' : ''}
+                {isSelected ? ' · 선택됨' : ''}
               </p>
               <p className="text-[11px] text-muted">
                 {player.isStarter ? `선발 ${player.courtSlot}` : '교체'} · {player.position} · {groupLabel(player.group)} · 평점 {player.rating}
                 {player.source === 'guest' ? ' · 게스트' : ''}
               </p>
-            </div>
+            </button>
+            {canTrade && (
+              <span className={`shrink-0 text-[10px] font-semibold ${isSelected ? 'text-brand' : 'text-muted'}`}>
+                {isSelected ? '선택' : selectedKey ? '맞바꾸기' : '교체'}
+              </span>
+            )}
           </div>
         )
       })}

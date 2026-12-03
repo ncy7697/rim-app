@@ -13,11 +13,12 @@ export function BackButton({ onClick }: { onClick: () => void }) {
 export function BrandMark({ size = 36, tone = 'dark' }: { size?: number; tone?: 'dark' | 'light' }) {
   return (
     <span
-      className={`inline-flex items-center justify-center rounded-lg font-semibold tracking-tight ${
+      className={`relative inline-flex items-center justify-center rounded-lg font-semibold tracking-tight overflow-hidden ${
         tone === 'light' ? 'bg-white text-navy' : 'bg-navy text-white'
       }`}
       style={{ width: size, height: size, fontSize: size * 0.26, letterSpacing: '-0.04em' }}
     >
+      <span className="absolute inset-x-0 bottom-0 h-[3px] bg-brand" aria-hidden />
       RIM
     </span>
   );

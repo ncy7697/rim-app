@@ -79,6 +79,7 @@ export default function PlatformAdminScreen({
     accountHolder: '',
     monthlyFee: 5000,
     notice: '',
+    billingMode: 'paid',
   })
   const [reviewUntil, setReviewUntil] = useState<Record<string, string>>({})
 
@@ -240,9 +241,9 @@ export default function PlatformAdminScreen({
     try {
       await adminUpdateBillingSettings(actorId, billingForm)
       await loadAll()
-      alert('입금 계좌 정보를 저장했습니다.')
+      alert(billingForm.billingMode === 'free' ? '무료 이용 모드로 저장했습니다.' : '유료 결제 설정을 저장했습니다.')
     } catch (err: any) {
-      setErrorMessage(err.message || '계좌 정보를 저장하지 못했습니다.')
+      setErrorMessage(err.message || '결제 설정을 저장하지 못했습니다.')
     } finally {
       setSaving(false)
     }
@@ -291,7 +292,7 @@ export default function PlatformAdminScreen({
               {selectedUser.clubs.map((club) => `${club.club_name}(${roleLabel(club.role)})`).join(' · ')}
             </p>
           )}
-          {errorMessage && <p className="text-xs text-brand">{errorMessage}</p>}
+          {errorMessage && <p className="bb-banner-error">{errorMessage}</p>}
           <label className="block">
             <span className="bb-label">이름</span>
             <input className="bb-input" value={userForm.name} onChange={(e) => setUserForm({ ...userForm, name: e.target.value })} />
@@ -346,7 +347,7 @@ export default function PlatformAdminScreen({
           <h1 className="text-base font-semibold text-ink">동호회 정보 수정</h1>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-3">
-          {errorMessage && <p className="text-xs text-brand">{errorMessage}</p>}
+          {errorMessage && <p className="bb-banner-error">{errorMessage}</p>}
           <label className="block">
             <span className="bb-label">이름</span>
             <input className="bb-input" value={clubForm.name} onChange={(e) => setClubForm({ ...clubForm, name: e.target.value })} />
@@ -440,10 +441,10 @@ export default function PlatformAdminScreen({
 
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col bg-canvas">
-      <header className="shrink-0 border-b border-line bg-navy px-5 py-3.5 text-white">
+      <header className="bb-hero-grid shrink-0 border-b border-line px-5 py-3.5 text-white pt-[max(0.875rem,env(safe-area-inset-top,0px))]">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <p className="text-[10px] font-semibold tracking-[0.16em] uppercase text-white/45">운영 콘솔</p>
+            <p className="text-[11px] font-semibold tracking-wide text-brand">운영 콘솔</p>
             <h1 className="text-[15px] font-semibold">림 관리자</h1>
           </div>
           <div className="flex items-center gap-1.5">
@@ -478,19 +479,21 @@ export default function PlatformAdminScreen({
           onClick={() => { setTab('billing'); setQuery(''); closeEdit(); }}
           className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${tab === 'billing' ? 'bg-navy text-white' : 'text-muted'}`}
         >
-          결제 {payments.filter((item) => item.status === 'pending').length}
+          사용료{payments.filter((item) => item.status === 'pending').length ? ` · ${payments.filter((item) => item.status === 'pending').length}` : ''}
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4">
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          className="bb-input"
-          placeholder={tab === 'users' ? '이름·아이디·이메일 검색' : tab === 'clubs' ? '동호회명·지역 검색' : '동호회·입금자 검색'}
-        />
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 space-y-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
+        {tab !== 'billing' && (
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="bb-input"
+            placeholder={tab === 'users' ? '이름·아이디·이메일 검색' : '동호회명·지역 검색'}
+          />
+        )}
 
-        {errorMessage && <p className="text-xs text-brand">{errorMessage}</p>}
+        {errorMessage && <p className="bb-banner-error">{errorMessage}</p>}
 
         {loading ? (
           <Spinner label="운영 데이터를 불러오는 중..." />
@@ -515,7 +518,7 @@ export default function PlatformAdminScreen({
                       <p className="truncate text-sm font-semibold text-ink">{user.name || '이름 없음'}</p>
                       <p className="text-[11px] text-muted">{user.login_id || '아이디 없음'}</p>
                     </div>
-                    {user.is_platform_admin && <span className="bb-chip bg-navy/10 text-navy">운영자</span>}
+                    {user.is_platform_admin && <span className="bb-chip-navy">운영자</span>}
                   </div>
                   {user.clubs.length > 0 && (
                     <p className="mt-1 truncate text-[11px] text-muted">
@@ -528,30 +531,73 @@ export default function PlatformAdminScreen({
           )
         ) : tab === 'billing' ? (
           <div className="space-y-4">
+            <section className="bb-card overflow-hidden">
+              <div className="bb-hero-grid px-4 py-4 text-white">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-semibold tracking-wide text-brand">앱 사용료 설정</p>
+                    <h2 className="text-base font-semibold mt-1">플랫폼 과금 모드</h2>
+                    <p className="text-[11px] text-white/65 mt-1">모든 동호회에 공통으로 적용됩니다.</p>
+                  </div>
+                  <span className={billingForm.billingMode === 'free' ? 'bb-chip-success' : 'bb-chip-brand'}>
+                    {billingForm.billingMode === 'free' ? '무료' : '유료'}
+                  </span>
+                </div>
+              </div>
+              <div className="p-4 space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    className={`py-3 rounded-xl text-sm font-semibold border ${billingForm.billingMode === 'paid' ? 'bg-navy text-white border-navy' : 'bg-white border-line text-ink'}`}
+                    onClick={() => setBillingForm({ ...billingForm, billingMode: 'paid' })}
+                  >
+                    유료
+                  </button>
+                  <button
+                    type="button"
+                    className={`py-3 rounded-xl text-sm font-semibold border ${billingForm.billingMode === 'free' ? 'bg-brand text-white border-brand' : 'bg-white border-line text-ink'}`}
+                    onClick={() => setBillingForm({ ...billingForm, billingMode: 'free' })}
+                  >
+                    무료
+                  </button>
+                </div>
+                <p className="text-[11px] text-muted leading-relaxed">
+                  {billingForm.billingMode === 'free'
+                    ? '무료 모드: 모든 동호회 이용 기간 제한이 해제되고, 입금 확인 요청이 차단됩니다.'
+                    : '유료 모드: 이용 기간이 만료되면 기능을 막고, 계좌이체 후 운영자 확인으로 연장합니다.'}
+                </p>
+              </div>
+            </section>
+
             <section className="bb-card p-4 space-y-3">
-              <h2 className="text-sm font-semibold text-ink">입금 계좌</h2>
+              <h2 className="text-sm font-semibold text-ink">입금 계좌 · 안내</h2>
+              <p className="text-[11px] text-muted leading-relaxed">
+                {billingForm.billingMode === 'free'
+                  ? '무료 모드에서는 계좌 정보가 비활성입니다. 유료로 전환할 때를 위해 미리 적어 둘 수 있습니다.'
+                  : '동호회 감독/코치에게 안내되는 월 이용료 입금 정보입니다.'}
+              </p>
               <label className="block">
                 <span className="bb-label">은행</span>
-                <input className="bb-input" value={billingForm.bankName} onChange={(e) => setBillingForm({ ...billingForm, bankName: e.target.value })} />
+                <input className="bb-input" value={billingForm.bankName} onChange={(e) => setBillingForm({ ...billingForm, bankName: e.target.value })} disabled={billingForm.billingMode === 'free'} />
               </label>
               <label className="block">
                 <span className="bb-label">계좌번호</span>
-                <input className="bb-input" value={billingForm.accountNumber} onChange={(e) => setBillingForm({ ...billingForm, accountNumber: e.target.value })} />
+                <input className="bb-input" value={billingForm.accountNumber} onChange={(e) => setBillingForm({ ...billingForm, accountNumber: e.target.value })} disabled={billingForm.billingMode === 'free'} />
               </label>
               <label className="block">
                 <span className="bb-label">예금주</span>
-                <input className="bb-input" value={billingForm.accountHolder} onChange={(e) => setBillingForm({ ...billingForm, accountHolder: e.target.value })} />
+                <input className="bb-input" value={billingForm.accountHolder} onChange={(e) => setBillingForm({ ...billingForm, accountHolder: e.target.value })} disabled={billingForm.billingMode === 'free'} />
               </label>
               <label className="block">
                 <span className="bb-label">월 이용료 (원)</span>
-                <input className="bb-input" type="number" min={0} value={billingForm.monthlyFee} onChange={(e) => setBillingForm({ ...billingForm, monthlyFee: Number(e.target.value) })} />
+                <input className="bb-input" type="number" min={0} value={billingForm.monthlyFee} onChange={(e) => setBillingForm({ ...billingForm, monthlyFee: Number(e.target.value) })} disabled={billingForm.billingMode === 'free'} />
               </label>
               <label className="block">
                 <span className="bb-label">안내 문구</span>
                 <textarea className="bb-input min-h-20" value={billingForm.notice} onChange={(e) => setBillingForm({ ...billingForm, notice: e.target.value })} />
               </label>
-              <button type="button" disabled={saving} className="bb-btn-primary" onClick={() => void saveBilling()}>
-                {saving ? '저장 중...' : '계좌 정보 저장'}
+              <button type="button" disabled={saving} className="bb-btn-accent" onClick={() => void saveBilling()}>
+                {saving ? '저장 중...' : '앱 사용료 설정 저장'}
               </button>
             </section>
             {filteredPayments.length === 0 ? (
@@ -580,7 +626,7 @@ export default function PlatformAdminScreen({
                         />
                       </label>
                       <div className="flex gap-2">
-                        <button type="button" disabled={saving} className="bb-btn-primary flex-1" onClick={() => void reviewPayment(item.id, 'confirmed')}>
+                        <button type="button" disabled={saving} className="bb-btn-accent flex-1" onClick={() => void reviewPayment(item.id, 'confirmed')}>
                           입금 확인 · 기간 반영
                         </button>
                         <button type="button" disabled={saving} className="bb-btn-ghost" onClick={() => void reviewPayment(item.id, 'rejected')}>

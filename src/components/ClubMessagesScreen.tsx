@@ -42,8 +42,7 @@ export default function ClubMessagesScreen({
   const [sent, setSent] = useState<ClubMessage[]>([])
   const [selected, setSelected] = useState<ClubMessage | null>(null)
   const [replySource, setReplySource] = useState<ClubMessage | null>(null)
-  const [recipientId, setRecipientId] = useState('')
-  const [subject, setSubject] = useState('')
+  const [recipientIds, setRecipientIds] = useState<string[]>([])
   const [body, setBody] = useState('')
 
   const memberName = (id: string) => members.find((item) => item.userId === id)?.name || '멤버'
@@ -63,7 +62,7 @@ export default function ClubMessagesScreen({
       setInbox(nextInbox)
       setSent(nextSent)
     } catch (err: any) {
-      setMessage(err.message || '편지함을 불러오지 못했습니다.')
+      setMessage(err.message || '쪽지함을 불러오지 못했습니다.')
     } finally {
       setLoading(false)
     }
@@ -93,12 +92,17 @@ export default function ClubMessagesScreen({
   const openCompose = (opts?: { replyTo?: ClubMessage; toUserId?: string }) => {
     const replyTo = opts?.replyTo || null
     setReplySource(replyTo)
-    setRecipientId(opts?.toUserId || replyTo?.senderId || '')
-    setSubject(replyTo ? (replyTo.subject.startsWith('RE:') ? replyTo.subject : `RE: ${replyTo.subject || '편지'}`) : '')
+    const lockedId = opts?.toUserId || replyTo?.senderId || ''
+    setRecipientIds(lockedId ? [lockedId] : [])
     setBody('')
     setSelected(null)
     setView('compose')
     setMessage('')
+  }
+
+  const toggleRecipient = (id: string) => {
+    if (replySource) return
+    setRecipientIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]))
   }
 
   const send = async () => {
@@ -111,28 +115,28 @@ export default function ClubMessagesScreen({
         clubName,
         senderId: userId,
         senderName: userName || '회원',
-        recipientId,
-        subject,
+        recipientIds,
         body,
         replyToId: replySource?.id,
       })
-      setSent((prev) => [saved, ...prev])
+      setSent((prev) => [...saved, ...prev])
       setReplySource(null)
-      setRecipientId('')
-      setSubject('')
+      setRecipientIds([])
       setBody('')
       setMailTab('sent')
       setView('sent')
-      setMessage('편지를 보냈습니다.')
+      setMessage(
+        saved.length > 1 ? `${saved.length}명에게 쪽지를 보냈습니다.` : '쪽지를 보냈습니다.'
+      )
     } catch (err: any) {
-      setMessage(err.message || '편지를 보내지 못했습니다.')
+      setMessage(err.message || '쪽지를 보내지 못했습니다.')
     } finally {
       setSending(false)
     }
   }
 
   const headerTitle =
-    view === 'compose' ? (replySource ? '답장 쓰기' : '편지 쓰기') : view === 'read' ? '편지 읽기' : '편지함'
+    view === 'compose' ? (replySource ? '답장 쓰기' : '쪽지 쓰기') : view === 'read' ? '쪽지 읽기' : '쪽지함'
   const headerSub =
     view === 'read' && selected
       ? formatLetterDate(selected.createdAt)
@@ -141,7 +145,7 @@ export default function ClubMessagesScreen({
   if (loading && !inbox.length && !sent.length && view !== 'compose') {
     return (
       <div className="bb-screen">
-        <Spinner label="편지함을 불러오는 중..." />
+        <Spinner label="쪽지함을 불러오는 중..." />
       </div>
     )
   }
@@ -168,7 +172,7 @@ export default function ClubMessagesScreen({
       </header>
 
       <main className="p-5 space-y-3">
-        {message && <p className="text-xs text-navy bg-white border border-line rounded-xl px-3 py-2">{message}</p>}
+        {message && <p className="bb-banner-info">{message}</p>}
 
         {(view === 'inbox' || view === 'sent') && (
           <>
@@ -184,7 +188,7 @@ export default function ClubMessagesScreen({
                   void refresh()
                 }}
               >
-                받은 편지{unreadCount ? ` · ${unreadCount}` : ''}
+                받은 쪽지{unreadCount ? ` · ${unreadCount}` : ''}
               </button>
               <button
                 type="button"
@@ -197,19 +201,19 @@ export default function ClubMessagesScreen({
                   void refresh()
                 }}
               >
-                보낸 편지
+                보낸 쪽지
               </button>
             </div>
-            <button type="button" className="bb-btn-primary" onClick={() => openCompose()}>
-              새 편지 쓰기
+            <button type="button" className="bb-btn-accent" onClick={() => openCompose()}>
+              새 쪽지 쓰기
             </button>
             <p className="text-[11px] text-muted">
-              편지를 보내면 상대가 확인한 뒤 답장할 수 있습니다. {MESSAGE_KEEP_DAYS}일이 지난 편지는 자동으로 삭제됩니다.
+              쪽지를 보내면 상대가 확인한 뒤 답장할 수 있습니다. {MESSAGE_KEEP_DAYS}일이 지난 쪽지는 자동으로 삭제됩니다.
             </p>
             {list.length === 0 ? (
               <EmptyCard
-                title={mailTab === 'inbox' ? '받은 편지가 없습니다' : '보낸 편지가 없습니다'}
-                description={mailTab === 'inbox' ? '멤버에게 첫 편지를 보내 보세요.' : '작성한 편지가 여기 쌓입니다.'}
+                title={mailTab === 'inbox' ? '받은 쪽지가 없습니다' : '보낸 쪽지가 없습니다'}
+                description={mailTab === 'inbox' ? '멤버에게 첫 쪽지를 보내 보세요.' : '작성한 쪽지가 여기 쌓입니다.'}
               />
             ) : (
               list.map((item) => {
@@ -252,9 +256,8 @@ export default function ClubMessagesScreen({
           <section className="bb-card overflow-hidden">
             <div className="bg-canvas border-b border-line px-4 py-3 space-y-1">
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">
-                {selected.recipientId === userId ? '받은 편지' : '보낸 편지'}
+                {selected.recipientId === userId ? '받은 쪽지' : '보낸 쪽지'}
               </p>
-              <p className="text-base font-semibold text-ink">{selected.subject || '제목 없음'}</p>
               <p className="text-[11px] text-muted">
                 {selected.recipientId === userId
                   ? `보낸 사람 · ${memberName(selected.senderId)}`
@@ -283,35 +286,46 @@ export default function ClubMessagesScreen({
             {replySource && (
               <div className="rounded-xl bg-canvas border border-line px-3 py-2.5 space-y-1">
                 <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">답장 대상</p>
-                <p className="text-sm font-semibold">{replySource.subject || '편지'}</p>
+                <p className="text-sm font-semibold">{memberName(replySource.senderId)}</p>
                 <p className="text-[11px] text-muted line-clamp-2">{replySource.body}</p>
               </div>
             )}
             <div>
-              <label className="bb-label">받는 사람</label>
-              <select
-                className="bb-input"
-                value={recipientId}
-                disabled={Boolean(replySource)}
-                onChange={(e) => setRecipientId(e.target.value)}
-              >
-                <option value="">멤버 선택</option>
-                {members.map((item) => (
-                  <option key={item.userId} value={item.userId}>
-                    {item.name} · {messageRoleLabel(item.role)}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="bb-label">제목</label>
-              <input
-                className="bb-input"
-                value={subject}
-                maxLength={80}
-                placeholder="편지 제목"
-                onChange={(e) => setSubject(e.target.value)}
-              />
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="bb-label mb-0">받는 사람</label>
+                <span className="text-[11px] text-muted">
+                  {replySource ? '답장은 1명에게만 보낼 수 있습니다' : `${recipientIds.length}명 선택`}
+                </span>
+              </div>
+              {members.length === 0 ? (
+                <p className="text-xs text-muted">보낼 수 있는 멤버가 없습니다.</p>
+              ) : (
+                <div className="max-h-56 overflow-y-auto space-y-1 rounded-xl border border-line bg-white p-2">
+                  {members.map((item) => {
+                    const checked = recipientIds.includes(item.userId)
+                    return (
+                      <label
+                        key={item.userId}
+                        className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm ${
+                          checked ? 'bg-navy/5' : ''
+                        } ${replySource ? 'opacity-90' : 'cursor-pointer'}`}
+                      >
+                        <span className="min-w-0">
+                          <span className="font-medium">{item.name}</span>
+                          <span className="text-[11px] text-muted ml-1">{messageRoleLabel(item.role)}</span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          className="accent-navy"
+                          checked={checked}
+                          disabled={Boolean(replySource)}
+                          onChange={() => toggleRecipient(item.userId)}
+                        />
+                      </label>
+                    )
+                  })}
+                </div>
+              )}
             </div>
             <div>
               <label className="bb-label">내용</label>
@@ -319,15 +333,15 @@ export default function ClubMessagesScreen({
                 className="bb-input min-h-40"
                 value={body}
                 maxLength={LETTER_MAX_LENGTH}
-                placeholder="전하고 싶은 내용을 편지로 적어 주세요"
+                placeholder="전하고 싶은 내용을 쪽지로 적어 주세요"
                 onChange={(e) => setBody(e.target.value)}
               />
               <p className="text-[10px] text-muted mt-1 text-right">
                 {body.length}/{LETTER_MAX_LENGTH}
               </p>
             </div>
-            <button type="button" className="bb-btn-primary" disabled={sending} onClick={() => void send()}>
-              {sending ? '보내는 중...' : '편지 보내기'}
+            <button type="button" className="bb-btn-accent" disabled={sending} onClick={() => void send()}>
+              {sending ? '보내는 중...' : '쪽지 보내기'}
             </button>
           </section>
         )}

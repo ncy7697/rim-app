@@ -303,7 +303,7 @@ export default function ClubPollsScreen({
                         {pollTypeLabel(poll.pollType)} · {poll.anonymous ? '익명' : '공개'} · {poll.audience === 'staff' ? '운영진' : '전체 회원'}
                       </p>
                     </div>
-                    <span className={`bb-chip shrink-0 ${isPollClosed(poll) ? 'bg-canvas text-muted' : 'bg-emerald-50 text-emerald-800'}`}>
+                    <span className={`shrink-0 ${isPollClosed(poll) ? 'bb-chip-muted' : 'bb-chip-success'}`}>
                       {isPollClosed(poll) ? (poll.status === 'void' ? '무효' : '마감') : '진행 중'}
                     </span>
                   </div>
